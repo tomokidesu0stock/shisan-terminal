@@ -18,7 +18,7 @@
 <body>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+JP:wght@400;500;700&display=swap">
 <style>
-/* layout: one-screen terminal. amber title bar, scrolling ledger, five function-key tabs at the bottom */
+/* layout: one-screen terminal. amber title bar, scrolling ledger, six function-key tabs at the bottom */
 :root{--bg:#000000;--panel:#0d0c09;--bar:#211e17;--line:#38342a;--amber:#FFA028;--fg:#F3EFE6;--dim:#A39C8B;--up:#35D07F;--dn:#FF6B5E;--cy:#5BC8F5;--gry:#8C8676;--ink:#000000;--mono:'IBM Plex Mono','IBM Plex Sans JP',ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
 html{height:100%;box-sizing:border-box}
 *,*::before,*::after{box-sizing:inherit}
@@ -85,6 +85,27 @@ main>*{flex-shrink:0}
 .btn.pri{background:var(--amber);color:var(--ink)}
 .btn.dgr{border-color:var(--dn);color:var(--dn)}
 .btn.sec{border-color:var(--line);color:var(--fg);font-weight:400}
+.cmp{display:flex;gap:8px;margin-top:6px}
+.cmp>div{flex:1;min-width:0;border:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:2px}
+.cmp span,.cmp small{font-size:11px;overflow-wrap:anywhere}
+.cmp b{font-size:16px;overflow-wrap:anywhere}
+.cmp2{display:flex;gap:12px;margin-top:6px}
+.cmp2>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.cmp2 span{font-size:11px;color:var(--dim)}
+.cmp2 b{overflow-wrap:anywhere}
+.bars{display:flex;gap:4px;justify-content:center}
+.bars>div{flex:1;min-width:0;max-width:56px;display:flex;flex-direction:column}
+.bars .u{height:80px;display:flex;align-items:flex-end;border-bottom:1px solid var(--gry)}
+.bars .d{height:40px}
+.bars i{display:block;width:100%}
+.bars .u i{background:var(--up)}
+.bars .d i{background:var(--dn)}
+.bars span{font-size:10px;color:var(--dim);text-align:center;white-space:nowrap;overflow:hidden}
+.gh.c4{display:grid}
+.it.c4,.gh.c4{grid-template-columns:56px minmax(0,1fr) 50px 76px;column-gap:6px}
+.it.c4 .n{font-size:13px;white-space:nowrap}
+.it.c4 .r{font-size:12px;letter-spacing:-.02em}
+div.it{cursor:default}
 nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-top:1px solid var(--line);background:var(--panel)}
 nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;padding:0;border:0;background:none;color:var(--dim);font-size:12px;white-space:nowrap}
 nav button small{font-size:10px}
@@ -158,7 +179,7 @@ var num=function(v){
 var blankStr=function(x){return String(x==null?'':x).trim()===''};
 var HID='＊＊＊＊';
 var S,storageOK=true,busy=false;
-var ui={tab:'sum',secTab:'pos',range:'6m',kind:'buy',msg:'',gen:0};
+var ui={tab:'sum',secTab:'pos',range:'6m',mview:'m',kind:'buy',msg:'',gen:0};
 
 /* ---------- formatting ---------- */
 var f0=function(n){return (Math.round(n)+0).toLocaleString('ja-JP')};
@@ -177,7 +198,7 @@ var stamp=function(ms){if(!ms)return '未取得';var d=new Date(ms);return (d.ge
 
 /* ---------- state ---------- */
 function defSet(o){return Object.assign({target:0,hide:false,lastBackup:null,snooze:null},o||{})}
-function blank(){return {v:1,sample:false,settings:defSet(),funds:[],cash:[],fx:{},items:[],debts:[],history:[],lastFetch:null}}
+function blank(){return {v:1,sample:false,settings:defSet(),funds:[],cash:[],fx:{},monthly:[],debts:[],history:[],lastFetch:null}}
 function sample(){
   var s=blank(),t=today(),y=new Date().getFullYear();
   s.sample=true;s.settings.target=20000000;
@@ -192,11 +213,12 @@ function sample(){
     s.cash.push({id:uid(),name:a[0],cur:a[1],amount:a[2],at:ago(a[3])});
   });
   s.fx={USD:{rate:150,at:t,src:'manual'},EUR:{rate:160,at:t,src:'manual'}};
-  [['腕時計',1400,300000,280000,42],['ノートPC',950,250000,150000,12],['カメラ',1150,180000,120000,59],['自転車',520,120000,95678,217]].forEach(function(a){
-    s.items.push({id:uid(),name:a[0],buyDate:ago(a[1]),buyPrice:a[2],value:a[3],valueAt:ago(a[4]),memo:''});
+  var cy=curYm();
+  [[5720000,62000],[5850000,48000],[5800000,-35000],[6050000,121000],[5740000,-88000],[6130000,54000],[6370000,132000],[6630000,76000],[6550000,0],[6900000,185000],[7120000,92000],[7060000,-41000],[7350000,143000],[7640000,68000],[7510000,-52000],[7900000,214000],[8140000,37000],[7960000,-96000],[8380000,158000],[8760000,102000],[8570000,-28000],[9020000,231000],[9200000,84000],[9380000,126000]].forEach(function(a,i){
+    s.monthly.push({ym:ymAdd(cy,i-24),bal:a[0],pl:a[1]});
   });
   [['自動車ローン',1200000,6],['クレジットカード',85000,2]].forEach(function(a){s.debts.push({id:uid(),name:a[0],amount:a[1],at:ago(a[2])})});
-  var now=new Date(),tot=[12200000,12470000,12830000,12700000,13287222];
+  var now=new Date(),tot=[11560000,11830000,12190000,12060000,12641544];
   for(var i=5;i>=1;i--){s.history.push({date:ymd(new Date(now.getFullYear(),now.getMonth()-i+1,0)),total:tot[5-i]})}
   return s;
 }
@@ -210,7 +232,7 @@ function nz(x){x=typeof x==='string'?num(x):Number(x);return isFinite(x)&&Math.a
 function ts(x,maxAhead){x=nz(x);return x>0&&x<=Date.now()+(maxAhead||864e5)?x:null}
 function uniq(){var seen=Object.create(null);return function(id){if(safeId(id)&&!seen[id]){seen[id]=1;return id}var n=uid();seen[n]=1;return n}}
 function normalize(o){
-  if(!o||typeof o!=='object'||Number(o.v)!==1||!Array.isArray(o.cash)||!Array.isArray(o.items))return null;
+  if(!o||typeof o!=='object'||Number(o.v)!==1||!Array.isArray(o.cash))return null;
   var b=blank(),t=today();
   b.sample=!!o.sample;b.sampleEdited=!!o.sampleEdited;
   var st=defSet(obj(o.settings));
@@ -228,7 +250,10 @@ function normalize(o){
     return {id:U(f.id),name:nm,ev:normEv(f.ev)};
   });
   b.cash=arr(o.cash).map(function(c){var cur=String(c.cur||'JPY').toUpperCase();return {id:U(c.id),name:String(c.name||''),cur:/^[A-Z]{3}$/.test(cur)?cur:'JPY',amount:nz(c.amount),at:dt(c.at,t)}});
-  b.items=arr(o.items).map(function(i){return {id:U(i.id),name:String(i.name||''),buyDate:dt(i.buyDate,'','1900-01-01'),buyPrice:nz(i.buyPrice),value:nz(i.value),valueAt:dt(i.valueAt,t),memo:String(i.memo||'')}});
+  var ms={},mx=ago(-1).slice(0,7);
+  b.monthly=arr(o.monthly).filter(function(m){if(typeof m.ym!=='string'||!YRE.test(m.ym)||m.ym<'1950-01'||m.ym>mx||ms[m.ym])return false;ms[m.ym]=1;return true})
+    .map(function(m){return {ym:m.ym,bal:Math.max(0,Math.round(nz(m.bal))),pl:Math.round(nz(m.pl))}})
+    .sort(function(a,c){return a.ym<c.ym?-1:1});
   b.debts=arr(o.debts).map(function(d){return {id:U(d.id),name:String(d.name||''),amount:Math.max(0,nz(d.amount)),at:dt(d.at,t)}});
   var seen={};
   b.history=arr(o.history).filter(function(h){if(dt(h.date,null)==null||h.date>t||seen[h.date])return false;seen[h.date]=1;return true})
@@ -246,7 +271,7 @@ function load(){
   try{localStorage.setItem(KEY+'-t','1');localStorage.removeItem(KEY+'-t')}catch(e){storageOK=false}
   var t=null;try{t=localStorage.getItem(KEY)}catch(e){}
   if(t){
-    var o=null;try{o=normalize(JSON.parse(t))}catch(e){}
+    var o=null;try{var raw=JSON.parse(t);o=normalize(raw);if(o&&raw&&'items' in raw)ui.migrated=true}catch(e){}
     if(o){ui.loaded=true;return o}
     try{var old=localStorage.getItem(KEY+'-rescue');if(old&&old!==t)localStorage.setItem(KEY+'-rescue-'+Date.now(),old);localStorage.setItem(KEY+'-rescue',t);localStorage.removeItem(KEY+'-rack')}catch(e){ui.noSave=true}
     ui.loadError=true;
@@ -273,8 +298,7 @@ function calc(){
   var C={cash:cash,FS:FS,F:{aum:sum(FS,function(x){return x.F.aum}),net:sum(FS,function(x){return x.F.net}),inv:sum(FS,function(x){return x.F.inv}),red:sum(FS,function(x){return x.F.red})}};
   C.secTotal=C.F.aum;
   C.cashVal=sum(cash,function(x){return x.jpy});
-  C.itemsVal=sum(S.items,function(i){return i.value||0});C.itemsCost=sum(S.items,function(i){return i.buyPrice||0});
-  C.assets=C.secTotal+C.cashVal+C.itemsVal;
+  C.assets=C.secTotal+C.cashVal;
   C.debtVal=sum(S.debts,function(d){return d.amount||0});
   C.total=C.assets-C.debtVal;
   return C;
@@ -340,9 +364,9 @@ async function fetchFX(g0){
   if(rates)curs.forEach(function(c){if(rates[c]>0){S.fx[c]={rate:Number((1/rates[c]).toPrecision(6)),at:today(),src:'auto'};ok++}});
   return {n:curs.length,ok:ok};
 }
-function hasData(){return !!(S.funds.length||S.cash.length||S.items.length||S.debts.length)}
+function hasData(){return !!(S.funds.length||S.cash.length||S.debts.length)}
 function backupDue(){
-  if((S.sample&&!S.sampleEdited)||!storageOK||!hasData())return false;
+  if((S.sample&&!S.sampleEdited)||!storageOK||!(hasData()||S.monthly.length))return false;
   var st=S.settings,now=Date.now();
   if(st.snooze&&now<st.snooze)return false;
   if(!st.lastBackup)return 'まだ一度もバックアップしていません。データはこのiPhoneの中にしかありません。';
@@ -406,7 +430,7 @@ function chart(recs){
 }
 
 /* ---------- views ---------- */
-var TABS=[['sum','総合','1 総合 SUMMARY'],['sec','ファンド','2 ファンド FUND'],['cash','現預金','3 現預金 CASH'],['items','備品','4 備品 ITEMS'],['debt','負債','5 負債 LIABILITIES'],['hist','推移','6 推移 HISTORY']];
+var TABS=[['sum','総合','1 総合 SUMMARY'],['sec','ファンド','2 ファンド FUND'],['cash','現預金','3 現預金 CASH'],['mon','月次','4 月次 MONTHLY'],['debt','負債','5 負債 LIABILITIES'],['hist','推移','6 推移 HISTORY']];
 function navStr(F){return F.units>0||F.last?f0(F.nav*10000):'—'}
 function aumAge(F){return F.last?Math.floor((new Date(today()+'T00:00:00')-new Date(F.last+'T00:00:00'))/864e5):0}
 
@@ -420,13 +444,13 @@ function viewSum(C){
   if(prev){var d=Math.round(C.total-prev.total);chg='<div class="'+cls(d)+'">'+arrow(d)+sgn(d)+'　'+pct(prev.total?d/Math.abs(prev.total)*100:NaN)+'　<span class="dim">'+prevLabel(prev)+'</span></div>'}
   o+='<section class="col"><div class="lb">純資産 NET WORTH (JPY)</div><div class="big">'+yen(C.total)+'</div>'+chg+'</section>';
   o+='<div class="box"><div class="kv"><span>資産合計</span><span class="r">'+yen(C.assets)+'</span><span></span><span>負債合計</span><span class="r'+(C.debtVal>0?' dn':'')+'">'+(C.debtVal>0?'-'+yen(C.debtVal):yen(0))+'</span><span class="r dim">'+(C.assets>0&&C.debtVal>0?(Math.round(C.debtVal/C.assets*1000)/10).toFixed(1)+'%':'')+'</span></div></div>';
-  if(!hasData()&&!S.sample)o+='<div class="empty">まだ資産が登録されていません。<br>下のタブ「ファンド」「現預金」「備品」「負債」から追加すると、ここに合計・内訳が表示されます。</div>';
+  if(!hasData()&&!S.sample)o+='<div class="empty">まだ資産が登録されていません。<br>下のタブ「ファンド」「現預金」「負債」から追加すると、ここに合計・内訳が表示されます。</div>';
   var tg=S.settings.target;
   if(tg>0){
     var rate=C.total/tg*100,rest=tg-C.total;
     o+='<section class="box"><div class="row2"><span class="lb">目標 TARGET</span><span>'+yen(tg)+'</span></div><div class="meter"><i style="width:'+Math.max(0,Math.min(100,rate)).toFixed(1)+'%"></i></div><div class="row2"><span class="am">達成率 '+(isFinite(rate)?(Math.floor(rate*10)/10).toFixed(1):'0.0')+'%</span><span class="dim">'+(rest>0?'残り '+yen(rest):'達成')+'</span></div></section>';
   }else o+='<button type="button" class="btn sec" data-a="settings">目標の純資産額を設定する</button>';
-  var parts=[['ファンド',C.secTotal,'var(--amber)'],['現金預貯金',C.cashVal,'var(--cy)'],['備品',C.itemsVal,'var(--gry)']];
+  var parts=[['ファンド',C.secTotal,'var(--amber)'],['現金預貯金',C.cashVal,'var(--cy)']];
   var pos=parts.reduce(function(a,p){return a+Math.max(0,p[1])},0),tot=parts.reduce(function(a,p){return a+p[1]},0);
   o+='<section class="col" style="gap:8px"><div class="lb">資産の内訳 ALLOCATION</div>';
   if(pos>0)o+='<div class="alloc">'+parts.map(function(p){return p[1]>0?'<i style="flex:'+(p[1]/pos).toFixed(4)+';background:'+p[2]+'"></i>':''}).join('')+'</div>';
@@ -441,7 +465,7 @@ function viewSum(C){
     o+='</div>';
   }
   o+='</section>';
-  if(hasData())o+='<button type="button" class="btn sec" data-a="stock">棚卸し（残高・時価をまとめて更新）</button>';
+  if(hasData())o+='<button type="button" class="btn sec" data-a="stock">棚卸し（残高・評価額をまとめて更新）</button>';
   o+='<div class="note">為替の自動取得 '+stamp(S.lastFetch)+(ui.msg?'<br>'+esc(ui.msg):'')+'</div>';
   return o;
 }
@@ -526,21 +550,103 @@ function viewCash(C){
   return o;
 }
 
-function viewItems(C){
-  var d=C.itemsVal-C.itemsCost;
-  var o='<div class="row2"><div class="col"><span class="lb">備品 時価合計 (JPY)</span><span class="mid">'+yen(C.itemsVal)+'</span></div><div class="col e"><span class="note">購入額 '+yen(C.itemsCost)+'</span><span class="'+cls(d)+'">'+arrow(d)+sgn(d)+'</span></div></div>';
-  if(!S.items.length)o+='<div class="empty">備品はまだありません。<br>下の「＋ 備品を追加」から登録してください。</div>';
-  else{
-    o+='<div class="list"><div class="gh c3"><span>品名</span><span class="r">購入額</span><span class="r">時価</span></div>';
-    var lim=ago(180);
-    S.items.slice().sort(function(a,b){return (b.value||0)-(a.value||0)}).forEach(function(i){
-      var stale=i.valueAt&&i.valueAt<lim;
-      o+='<button type="button" class="it c3" data-a="item" data-id="'+esc(i.id)+'"><span class="n">'+esc(i.name)+'</span><span class="r dim">'+yen(i.buyPrice||0)+'</span><span class="r">'+yen(i.value||0)+'</span>';
-      o+='<span class="s'+(stale?' am':'')+'">'+(i.buyDate?'購入 '+ys(i.buyDate).slice(0,7)+' ／ ':'')+'時価更新 '+ys(i.valueAt)+(stale?'（半年以上前）':'')+'</span></button>';
+/* ---------- 月次：証券口座の月末残高と、その月の確定損益（含み損益は入れない） ---------- */
+var YRE=/^\d{4}-(0[1-9]|1[0-2])$/;
+function curYm(){return today().slice(0,7)}
+function ymAdd(ym,n){var m=Number(ym.slice(0,4))*12+Number(ym.slice(5,7))-1+n;return Math.floor(m/12)+'-'+pad(m%12+1)}
+function ymS(ym){return ym.replace('-','/')}
+function monGet(ym){return S.monthly.find(function(m){return m.ym===ym})||null}
+function ratio(a,b){return b>0?(a-b)/b*100:NaN}
+function monPl(v,sign){var n=num(v);return isFinite(n)&&sign==='-'?-Math.abs(n):n}
+function qShift(k,n){var i=Number(k.slice(0,4))*4+Number(k.slice(5))-1+n;return Math.floor(i/4)+'-'+(i%4+1)}
+function qName(k){return k.slice(0,4)+' Q'+k.slice(5)}
+function moSpan(g){return g.first===g.last?g.last+'月':g.first+'〜'+g.last+'月'}
+/* 四半期・年ごとの集計。期末残高＝その期間で最後に記録した月の残高、確定損益＝記録した月の合計 */
+function monAgg(){
+  var Q={},Y={};
+  S.monthly.forEach(function(m){
+    var y=m.ym.slice(0,4),mo=Number(m.ym.slice(5,7)),q=Math.floor((mo-1)/3)+1;
+    [[Q,y+'-'+q,q*3],[Y,y,12]].forEach(function(a){
+      var g=a[0][a[1]]||(a[0][a[1]]={pl:0,n:0,first:mo,last:mo,end:m.bal,endMo:a[2]});
+      g.pl+=m.pl;g.n++;g.last=mo;g.end=m.bal;
     });
-    o+='</div><button type="button" class="btn sec" data-a="stock">まとめて更新（棚卸し）</button><div class="note">行をタップすると時価を書き換えられます。更新が半年以上前のものは色を変えて知らせます</div>';
+  });
+  return {Q:Q,Y:Y};
+}
+function cmpB(label,cur,ref){
+  if(ref==null)return '<div><span class="dim">'+label+'</span><b class="dim">—</b><small class="dim">記録なし</small></div>';
+  var d=cur-ref;return '<div><span class="dim">'+label+'</span><b class="'+cls(d)+'">'+pct(ratio(cur,ref))+'</b><small class="'+cls(d)+'">'+sgn(d)+'</small></div>';
+}
+function cmpP(label,v){return '<div><span>'+label+'</span><b class="'+(v==null?'dim':cls(v))+'">'+(v==null?'—':sgn(v))+'</b></div>'}
+function pctCell(a,b){return '<span class="r '+(b==null?'dim':cls(a-b))+'">'+(b==null?'—':pct(ratio(a,b)))+'</span>'}
+function plCell(v){return '<span class="r '+cls(v)+'">'+sgn(v)+'</span>'}
+function monHead(bl,bal,bc,pll,plv,pc){
+  return '<section class="col"><div class="lb">'+bl+'</div><div class="big">'+yen(bal)+'</div><div class="cmp">'+bc+'</div></section>'+
+    '<section class="box" style="gap:4px"><div class="lb">'+pll+'</div><div class="mid '+cls(plv)+'">'+sgn(plv)+'</div><div class="cmp2">'+pc+'</div></section>'+
+    '<div class="note">残高の増減には入出金も含まれます（運用成績はファンドタブの基準価額で確認）。確定損益に含み損益は入りません。</div>';
+}
+function monBars(title,list){
+  var mx=0;list.forEach(function(x){if(x.v!=null)mx=Math.max(mx,Math.abs(x.v))});
+  var o='<section class="box"><div class="lb">'+title+'</div><div class="bars" role="img" aria-label="'+title+'のグラフ">';
+  list.forEach(function(x){
+    var v=x.v||0,h=mx>0?Math.max(2,Math.round(Math.abs(v)/mx*80)):0;
+    o+='<div><div class="u">'+(v>0?'<i style="height:'+h+'px"></i>':'')+'</div><div class="d">'+(v<0?'<i style="height:'+Math.min(40,h)+'px"></i>':'')+'</div><span>'+x.lab+'</span></div>';
+  });
+  return o+'</div></section>';
+}
+function viewMon(){
+  var M=S.monthly,o='';
+  if(!M.length)return '<div class="empty">月次の記録はまだありません。<br>月末の証券口座の残高と、その月に確定した損益を入力すると、前月比・QoQ（前四半期比）・YoY（前年比）が表示されます。</div><div class="add"><button type="button" class="btn pri" data-a="mon" data-id="">＋ 月次を入力</button></div>';
+  var pm=ymAdd(curYm(),-1);
+  if(!monGet(pm)&&M[0].ym<pm)o+='<div class="box att"><p>先月（'+ymS(pm)+'）の記録がまだありません。</p><button type="button" class="btn pri" data-a="mon" data-id="" data-k="'+pm+'">先月分を入力</button></div>';
+  var L=M[M.length-1],A=monAgg(),yr=L.ym.slice(0,4),Yc=A.Y[yr],rows='',bars=[],v=ui.mview,th;
+  var refB=function(r){return r?r.bal:null};
+  var sub=function(t){return '<span class="s">'+t+'</span>'};
+  if(v==='q'){
+    var qk=yr+'-'+(Math.floor((Number(L.ym.slice(5,7))-1)/3)+1),c=A.Q[qk],qp=A.Q[qShift(qk,-1)],qy=A.Q[qShift(qk,-4)],qPart=c.last!==c.endMo;
+    o+=monHead('証券口座の残高　'+qName(qk)+'（'+c.last+'月末'+(qPart?'・途中':'')+'）',c.end,
+      cmpB('前四半期末比 QoQ',c.end,qp?qp.end:null)+cmpB('前年同期末比 YoY',c.end,qy?qy.end:null),
+      '利益確定　'+qName(qk)+'（'+moSpan(c)+(qPart?'・途中':'')+'）',c.pl,
+      cmpP('前四半期比 QoQ',qp?c.pl-qp.pl:null)+cmpP('前年同期比 YoY',qy?c.pl-qy.pl:null)+cmpP('年初来累計',Yc.pl));
+    for(var i=7;i>=0;i--){var bk=qShift(qk,-i),bg=A.Q[bk];bars.push({lab:bk.slice(2,4)+'Q'+bk.slice(5),v:bg?bg.pl:null})}
+    Object.keys(A.Q).sort().reverse().forEach(function(k){
+      var g=A.Q[k],gp=A.Q[qShift(k,-1)],gy=A.Q[qShift(k,-4)];
+      rows+='<div class="it c4"><span class="n">'+qName(k)+'</span><span class="r">'+yen(g.end)+'</span>'+pctCell(g.end,gp?gp.end:null)+plCell(g.pl)+
+        sub('QoQ 確定 '+(gp?sgn(g.pl-gp.pl):'—')+'　YoY '+(gy?'残高 '+pct(ratio(g.end,gy.end))+'・確定 '+sgn(g.pl-gy.pl):'—')+(g.n<3?'　※'+g.n+'か月分':''))+'</div>';
+    });
+    o+=monBars('確定損益の推移（四半期ごと）',bars);th=['四半期','期末残高','QoQ'];
+  }else if(v==='y'){
+    var py=String(Number(yr)-1),Yp=A.Y[py],yPart=Yc.last!==12,prevSame=null;
+    if(Yp){prevSame=0;M.forEach(function(m){var mo=Number(m.ym.slice(5,7));if(m.ym.slice(0,4)===py&&mo>=Yc.first&&mo<=Yc.last)prevSame+=m.pl})}
+    o+=monHead('証券口座の残高　'+yr+'年（'+Yc.last+'月末'+(yPart?'・途中':'')+'）',Yc.end,
+      cmpB('前年末比',Yc.end,refB(monGet(py+'-12')))+cmpB('前年同月比 YoY',Yc.end,refB(monGet(ymAdd(L.ym,-12)))),
+      '利益確定　'+yr+'年 累計（'+moSpan(Yc)+'）',Yc.pl,
+      cmpP('前年同期間比',prevSame==null?null:Yc.pl-prevSame)+cmpP('前年 合計',Yp?Yp.pl:null)+cmpP('月平均',Math.round(Yc.pl/Yc.n)));
+    var ys0=Object.keys(A.Y).sort();
+    for(var yi=Math.max(Number(ys0[0]),Number(yr)-4);yi<=Number(yr);yi++){var yg=A.Y[String(yi)];bars.push({lab:String(yi),v:yg?yg.pl:null})}
+    ys0.reverse().forEach(function(k){
+      var g=A.Y[k];
+      rows+='<div class="it c4"><span class="n">'+k+'</span><span class="r">'+yen(g.end)+'</span>'+pctCell(g.end,refB(monGet((Number(k)-1)+'-12')))+plCell(g.pl)+
+        sub((g.n===12?'通年':'※'+g.n+'か月分（'+moSpan(g)+'）')+'　月平均 '+sgn(Math.round(g.pl/g.n)))+'</div>';
+    });
+    o+=monBars('確定損益の推移（年ごと）',bars);th=['年','年末残高','前年比'];
+  }else{
+    var p1=monGet(ymAdd(L.ym,-1)),p3=monGet(ymAdd(L.ym,-3)),p12=monGet(ymAdd(L.ym,-12));
+    o+=monHead('証券口座の残高　'+ymS(L.ym)+'末',L.bal,
+      cmpB('前月比',L.bal,refB(p1))+cmpB('3か月前比',L.bal,refB(p3))+cmpB('前年同月比',L.bal,refB(p12)),
+      '利益確定　'+ymS(L.ym),L.pl,
+      cmpP('前月比',p1?L.pl-p1.pl:null)+cmpP('前年同月比',p12?L.pl-p12.pl:null)+cmpP('年初来累計',Yc.pl));
+    for(var j=11;j>=0;j--){var mk=ymAdd(L.ym,-j),mr=monGet(mk);bars.push({lab:String(Number(mk.slice(5,7))),v:mr?mr.pl:null})}
+    M.slice().reverse().forEach(function(m){
+      var a=monGet(ymAdd(m.ym,-1)),b=monGet(ymAdd(m.ym,-12));
+      rows+='<button type="button" class="it c4" data-a="mon" data-id="'+m.ym+'"><span class="n">'+ymS(m.ym)+'</span><span class="r">'+yen(m.bal)+'</span>'+pctCell(m.bal,refB(a))+plCell(m.pl)+
+        sub(b?'前年同月比　残高 '+pct(ratio(m.bal,b.bal))+'　確定損益 '+sgn(m.pl-b.pl):'前年同月の記録なし')+'</button>';
+    });
+    o+=monBars('確定損益の推移（直近12か月）',bars);th=['月','月末残高','前月比'];
   }
-  o+='<div class="add"><button type="button" class="btn" data-a="item" data-id="">＋ 備品を追加</button></div>';
+  o+='<div class="list"><div class="gh c4"><span>'+th[0]+'</span><span class="r">'+th[1]+'</span><span class="r">'+th[2]+'</span><span class="r">確定損益</span></div>'+rows+'</div>';
+  o+='<div class="note">'+(v==='q'||v==='y'?'期末残高はその期間で最後に記録した月の残高、確定損益は記録した月の合計です。修正は「月次」の一覧から行えます':'行をタップすると修正・削除できます')+'</div>';
+  o+='<div class="add"><button type="button" class="btn" data-a="mon" data-id="">＋ 月次を入力</button></div>';
   return o;
 }
 
@@ -585,14 +691,16 @@ function render(){
   if(ui.tab==='sum')hb='<button type="button" data-a="hide" aria-pressed="'+S.settings.hide+'">'+(S.settings.hide?'金額を表示':'金額を隠す')+'</button><button type="button" data-a="settings">設定</button>';
   if(ui.tab==='sec'){var cf=curFund();if(cf){if(fundCalc(cf.ev).units>0)hb='<button type="button" data-a="fund" data-k="aum">AUM更新</button>'}else if(S.funds.length)hb='<button type="button" data-a="aumAll">AUM一括更新</button>'}
   if(ui.tab==='cash')hb='<button type="button" data-a="update"'+(busy?' disabled':'')+'>'+(busy?'更新中…':'為替を更新')+'</button>';
+  if(ui.tab==='mon')hb='<button type="button" data-a="mon" data-id="">月次を入力</button>';
   if(ui.tab==='hist')hb='<button type="button" data-a="settings">バックアップ</button>';
   $('#hb').innerHTML=hb;
   $('#ban').hidden=!S.sample;
   document.body.classList.toggle('hidemode',!!S.settings.hide);
   var sub=$('#sub'),st=null;
   if(ui.tab==='hist')st=[['6m','6か月'],['1y','1年'],['3y','3年'],['all','全期間']].map(function(x){return '<button type="button" data-a="range" data-k="'+x[0]+'" aria-pressed="'+(ui.range===x[0])+'">'+x[1]+'</button>'});
+  if(ui.tab==='mon'&&S.monthly.length)st=[['m','月次'],['q','四半期'],['y','年次']].map(function(x){return '<button type="button" data-a="mview" data-k="'+x[0]+'" aria-pressed="'+(ui.mview===x[0])+'">'+x[1]+'</button>'});
   sub.hidden=!st;sub.innerHTML=st?st.join(''):'';
-  main.innerHTML={sum:viewSum,sec:viewSec,cash:viewCash,items:viewItems,debt:viewDebt,hist:viewHist}[ui.tab](C);
+  main.innerHTML={sum:viewSum,sec:viewSec,cash:viewCash,mon:viewMon,debt:viewDebt,hist:viewHist}[ui.tab](C);
   main.querySelectorAll('.big,.mid').forEach(function(el){el.style.setProperty('--n',Math.max(8,el.textContent.length))});
   main.dataset.tab=ui.tab+(ui.fund||'');main.scrollTop=keep;
   $('#nav').innerHTML=TABS.map(function(x,i){return '<button type="button" data-a="tab" data-k="'+x[0]+'"'+(x[0]===ui.tab?' aria-current="page"':'')+'><small>'+(i+1)+'</small><span>'+x[1]+'</span></button>'}).join('');
@@ -629,14 +737,14 @@ function closeSheet(){
   },0);
 }
 function bad(v,k,label,zero){return blankStr(v[k])?label+'を入力してください':label+'は'+(zero?'0以上の':'0より大きい')+'数字で入力してください（例 1,000、1.5万）'}
-var TODAY_KEYS=['f-date','f-cdate','f-bdate'];
+var TODAY_KEYS=['f-date','f-cdate'];
 function dateErr(v){
   for(var i=0;i<TODAY_KEYS.length;i++){
     var k=TODAY_KEYS[i];if(!(k in v))continue;var x=String(v[k]).trim();
-    if(!x){if(k==='f-bdate')continue;return '日付を入力してください'}
+    if(!x)return '日付を入力してください';
     if(!validD(x))return '日付が正しくありません';
     if(x>today())return '未来の日付は入力できません';
-    if(x<(k==='f-bdate'?'1900-01-01':'1950-01-01'))return (k==='f-bdate'?'1900':'1950')+'年より前の日付は入力できません';
+    if(x<'1950-01-01')return '1950年より前の日付は入力できません';
   }
   return null;
 }
@@ -693,13 +801,34 @@ function sheetCash(id){
     '<div id="fxbox"'+(c.cur==='JPY'?' hidden':'')+'>'+fld('為替レート（1通貨あたり何円か。空欄なら自動取得を試します）','f-rate',f?f.rate:'',NUMA)+'</div>'+ERR+'<button class="btn pri">保存する</button></form>'+(c.id?delBtn('delCash',c.id,'この口座を削除する'):'');
   openSheet(c.id?'口座の修正':'口座を追加',b);
 }
-function sheetItem(id){
-  var i=S.items.find(function(x){return x.id===id})||{id:'',name:'',buyDate:'',buyPrice:'',value:'',memo:''};
-  var b='<form data-f="item"><input type="hidden" name="f-id" value="'+esc(i.id)+'">'+fld('品名','f-name',i.name,'autocomplete="off"')+
-    '<div class="g2">'+fld('購入日','f-bdate',i.buyDate||'','type="date"')+fld('購入額（円）','f-bprice',i.buyPrice,NUMA)+'</div>'+
-    fld('現在の時価（円）','f-value',i.value,NUMA)+(i.valueAt?'<p class="note">前回の時価更新 '+ys(i.valueAt)+'</p>':'')+fld('メモ（型番・保管場所など）','f-memo',i.memo||'','autocomplete="off"')+ERR+'<button class="btn pri">保存する</button></form>'+(i.id?delBtn('delItem',i.id,'この備品を削除する'):'');
-  openSheet(i.id?'備品の修正':'備品を追加',b);
+function sheetMon(id,k){
+  var r=id?monGet(id):null;if(id&&!r)return;
+  var cur=curYm(),pm=ymAdd(cur,-1),cand=new Date().getDate()<=15?[pm,cur]:[cur,pm],def=cur;
+  if(k&&YRE.test(k))def=k;else if(!monGet(cand[0]))def=cand[0];else if(!monGet(cand[1]))def=cand[1];
+  var b='<form data-f="mon"><input type="hidden" name="f-orig" value="'+esc(r?r.ym:'')+'">'+
+    fld('対象の月','f-ym',r?r.ym:def,'type="month" max="'+cur+'" placeholder="'+cur+'"')+
+    fld('証券口座の残高（月末時点・円）','f-bal',r?r.bal:'',NUMA)+
+    (S.funds.length?'<button type="button" class="btn sec" data-a="monAum">ファンドタブのAUM合計を入れる（'+yen(calc().F.aum)+'）</button>':'')+
+    '<div class="g2" style="align-items:end">'+sel('確定損益の区分','f-sign',[['+','利益'],['-','損失']],r&&r.pl<0?'-':'+')+fld('利益確定金額（その月の合計・円）','f-pl',r?Math.abs(r.pl):'',NUMA)+'</div>'+
+    '<p class="note">その月に売却などで確定した損益の合計です。損失の月は区分を「損失」にしてください。確定がない月は空欄か0。含み損益は入れません（ファンドタブの運用損益に含まれます）。</p>'+
+    '<div class="box" id="monprev" hidden></div>'+ERR+'<button class="btn pri">保存する</button></form>'+(r?delBtn('delMon',r.ym,'この月の記録を削除する'):'');
+  openSheet(r?ymS(r.ym)+' の記録':'月次の記録',b);
+  monPreview();
 }
+/* 入力中の金額で、保存後の前月比・前年同月比を先に見せる */
+function monPreview(){
+  var box=$('#monprev');if(!box)return;
+  var ym=$('#f-ym').value.trim(),bal=num($('#f-bal').value),pv=$('#f-pl').value,pl=blankStr(pv)?0:monPl(pv,$('#f-sign').value);
+  var a=YRE.test(ym)?monGet(ymAdd(ym,-1)):null,b=YRE.test(ym)?monGet(ymAdd(ym,-12)):null;
+  if(!(bal>=0)||(!a&&!b)){box.hidden=true;return}
+  var ln=function(l,ok,d,txt){return '<div class="row2"><span>'+l+'</span><span class="'+(ok?cls(d):'dim')+'">'+(ok?txt:'—')+'</span></div>'};
+  box.innerHTML='<div class="lb">保存するとこうなります</div>'+
+    ln('残高　前月比',!!a,a?bal-a.bal:0,a?pct(ratio(bal,a.bal))+'（'+sgn(bal-a.bal)+'）':'')+
+    ln('残高　前年同月比',!!b,b?bal-b.bal:0,b?pct(ratio(bal,b.bal))+'（'+sgn(bal-b.bal)+'）':'')+
+    ln('確定損益　前年同月比',!!b&&isFinite(pl),b&&isFinite(pl)?pl-b.pl:0,b&&isFinite(pl)?sgn(pl-b.pl):'');
+  box.hidden=false;
+}
+
 function sheetDebt(id){
   var d=S.debts.find(function(x){return x.id===id})||{id:'',name:'',amount:''};
   var b='<form data-f="debt"><input type="hidden" name="f-id" value="'+esc(d.id)+'">'+fld('借入先・名前（例 住宅ローン、クレジットカード）','f-name',d.name,'autocomplete="off"')+
@@ -721,7 +850,6 @@ function sheetStock(){
   var fs=C.FS.filter(function(x){return x.F.units>0&&!x.F.err});
   if(fs.length){b+='<h2>ファンドの評価額 AUM（円）</h2>';fs.forEach(function(x){n++;b+=fld(esc(x.f.name)+'　前回 '+ys(x.F.last),'f-a-'+x.f.id,Math.round(x.F.aum),NUMA)})}
   if(S.debts.length){b+='<h2>負債の残高</h2>';S.debts.forEach(function(d){n++;b+=fld(esc(d.name)+'　前回 '+ys(d.at),'f-d-'+d.id,d.amount,NUMA)})}
-  if(S.items.length){b+='<h2>備品の時価</h2>';S.items.forEach(function(i){n++;b+=fld(esc(i.name)+'　前回 '+ys(i.valueAt),'f-i-'+i.id,i.value||0,NUMA)})}
   if(!n)b+='<div class="empty">まとめて更新できる項目がまだありません。</div>';
   else b+=ERR+'<button class="btn pri">棚卸しを保存する</button>';
   openSheet('棚卸し',b+'</form>');
@@ -803,17 +931,21 @@ var forms={
       else if(!S.fx[cur])setTimeout(function(){updateAll(true)},50);
     }
   },
-  item:function(v){
-    var name=(v['f-name']||'').trim(),bp=blankStr(v['f-bprice'])?0:num(v['f-bprice']),val=num(v['f-value']);
-    var i=S.items.find(function(x){return x.id===v['f-id']});
-    if(!name)return '品名を入力してください';
-    if(!isFinite(bp))return '購入額を数字で入力してください（例 150000、15万）';
-    if(blankStr(v['f-value'])){if(i)return '時価を入力してください';val=bp}
-    else if(!isFinite(val))return '時価を数字で入力してください（例 120000、12万）';
-    if(val<0||bp<0)return '金額は0以上で入力してください';
-    if(i){if(i.value!==val)i.valueAt=today();i.name=name;i.buyDate=v['f-bdate']||'';i.buyPrice=bp;i.value=val;i.memo=(v['f-memo']||'').trim()}
-    else S.items.push({id:uid(),name:name,buyDate:v['f-bdate']||'',buyPrice:bp,value:val,valueAt:today(),memo:(v['f-memo']||'').trim()});
+  mon:function(v){
+    var ym=String(v['f-ym']||'').trim(),orig=v['f-orig']||'',bal=num(v['f-bal']),pl=blankStr(v['f-pl'])?0:monPl(v['f-pl'],v['f-sign']);
+    if(!ym)return '対象の月を入力してください';
+    if(!YRE.test(ym))return '対象の月が正しくありません（例 '+curYm()+'）';
+    if(ym>curYm())return '未来の月は入力できません';
+    if(ym<'1950-01')return '1950年より前の月は入力できません';
+    if(!(bal>=0))return bad(v,'f-bal','残高',1);
+    if(!isFinite(pl))return '利益確定金額は数字で入力してください（例 126,000、12.6万）';
+    if(orig!==ym&&monGet(ym))return ymS(ym)+' の記録はすでにあります。一覧からその月をタップして修正してください';
+    if(orig)S.monthly=S.monthly.filter(function(m){return m.ym!==orig});
+    S.monthly.push({ym:ym,bal:Math.round(bal),pl:Math.round(pl)});
+    S.monthly.sort(function(a,b){return a.ym<b.ym?-1:1});
+    ui.tab='mon';
   },
+
   hist:function(v){
     var date=v['f-date'],total=num(v['f-total']);
     if(!date)return '記録日を入力してください';if(date>today())return '未来の日付は記録できません';if(!isFinite(total))return blankStr(v['f-total'])?'純資産を入力してください':'純資産は数字で入力してください（例 12,000,000、1200万。マイナスも可）';
@@ -831,7 +963,6 @@ var forms={
     fxCurs().forEach(function(cur){var k='f-fx-'+cur;if(err||!(k in v)||blankStr(v[k])||!changed(v,k))return;var r=num(v[k]);if(!(r>0)){err=cur+' のレートは0より大きい数で入力してください';return}ops.push(function(){S.fx[cur]={rate:r,at:t,src:'manual'}})});
     S.funds.forEach(function(fd){var k='f-a-'+fd.id;if(err||!(k in v))return;var fa=num(v[k]);if(!(fa>=0)){err=fd.name+' の評価額は0以上の数字で入力してください';return}var fl=withAum(fd.ev,t,fa),fe=fundCheck(fl);if(fe){err=fd.name+'：'+fe;return}ops.push(function(){fd.ev=fl})});
     S.debts.forEach(function(d){var k='f-d-'+d.id;if(err||!(k in v))return;var n=num(v[k]);if(!(n>=0)){err=d.name+' の残高は0以上の数字で入力してください';return}ops.push(function(){d.amount=n;d.at=t})});
-    S.items.forEach(function(i){var k='f-i-'+i.id;if(err||!(k in v))return;var n=num(v[k]);if(!(n>=0)){err=i.name+' の時価は0以上で入力してください';return}ops.push(function(){i.value=n;i.valueAt=t})});
     if(err)return err;
     ops.forEach(function(f){f()});
   },
@@ -876,7 +1007,9 @@ var acts={
   delFund:function(d){S.funds=S.funds.filter(function(f){return f.id!==d.id});ui.fund=null;done('削除しました')},
   cash:function(d){sheetCash(d.id)},
   debt:function(d){sheetDebt(d.id)},
-  item:function(d){sheetItem(d.id)},
+  mon:function(d){sheetMon(d.id,d.k)},
+  mview:function(d){ui.mview=d.k;render();$('#main').scrollTop=0},
+  monAum:function(){var el=$('#f-bal');if(el){el.value=Math.round(calc().F.aum);monPreview()}},
   hist:function(d){sheetHist(d.id)},
   clearSample:function(){S=blank();ui.gen++;ui.msg='';done('サンプルを消しました。自分のデータを入力できます')},
   delFev:function(d){
@@ -888,7 +1021,7 @@ var acts={
   },
   delDebt:function(d){S.debts=S.debts.filter(function(x){return x.id!==d.id});done('削除しました')},
   delCash:function(d){S.cash=S.cash.filter(function(x){return x.id!==d.id});done('削除しました')},
-  delItem:function(d){S.items=S.items.filter(function(x){return x.id!==d.id});done('削除しました')},
+  delMon:function(d){S.monthly=S.monthly.filter(function(x){return x.ym!==d.id});done('削除しました')},
   delHist:function(d){if(d.id===today())S.noRecord=today();S.history=S.history.filter(function(x){return x.date!==d.id});done('削除しました')},
   histAuto:function(d){var r=S.history.find(function(x){return x.date===d.id});if(r)delete r.manual;if(d.id===today())S.noRecord=null;done('自動計算に戻しました')},
   wipe:function(){S=blank();ui.gen++;ui.msg='';done('すべて消去しました')},
@@ -943,15 +1076,17 @@ document.addEventListener('submit',function(e){
   if(err){if(box){box.textContent=err;box.hidden=false}return}
   done({'import':'バックアップを読み込みました',stock:'棚卸しを保存しました',bulk:'現在値を保存しました'}[form.dataset.f]||'保存しました');
 });
+document.addEventListener('input',function(e){var t=e.target;if(t&&t.closest&&t.closest('form[data-f=mon]'))monPreview()});
 document.addEventListener('change',function(e){
   var t=e.target;
+  if(t&&t.closest&&t.closest('form[data-f=mon]'))monPreview();
   if(t.id==='f-cur'&&$('#fxbox')){$('#fxbox').hidden=t.value==='JPY';var f=S.fx[t.value];$('#f-rate').value=f?f.rate:'';if(ui.orig)ui.orig['f-rate']=$('#f-rate').value}
   if(t.id==='f-file'&&t.files&&t.files[0]){var r=new FileReader();r.onload=function(){$('#f-imp').value=String(r.result||'')};r.readAsText(t.files[0])}
 });
 
 /* ---------- boot ---------- */
 S=load();
-if(ui.loaded)lastSnap=snapOf();
+if(ui.loaded&&!ui.migrated)lastSnap=snapOf();
 save();
 render();
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){})}catch(e){}
