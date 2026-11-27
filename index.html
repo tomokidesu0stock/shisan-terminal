@@ -430,7 +430,7 @@ function chart(recs){
 }
 
 /* ---------- views ---------- */
-var TABS=[['sum','総合','1 総合 SUMMARY'],['sec','ファンド','2 ファンド FUND'],['cash','現預金','3 現預金 CASH'],['mon','月次','4 月次 MONTHLY'],['debt','負債','5 負債 LIABILITIES'],['hist','推移','6 推移 HISTORY']];
+var TABS=[['sum','総合','1 総合 SUMMARY'],['sec','ファンド','2 ファンド FUND'],['cash','現預金','3 現預金 CASH'],['mon','取引記録','4 取引記録 TRADES'],['debt','負債','5 負債 LIABILITIES'],['hist','推移','6 推移 HISTORY']];
 function navStr(F){return F.units>0||F.last?f0(F.nav*10000):'—'}
 function aumAge(F){return F.last?Math.floor((new Date(today()+'T00:00:00')-new Date(F.last+'T00:00:00'))/864e5):0}
 
@@ -596,7 +596,7 @@ function monBars(title,list){
 }
 function viewMon(){
   var M=S.monthly,o='';
-  if(!M.length)return '<div class="empty">月次の記録はまだありません。<br>月末の証券口座の残高と、その月に確定した損益を入力すると、前月比・QoQ（前四半期比）・YoY（前年比）が表示されます。</div><div class="add"><button type="button" class="btn pri" data-a="mon" data-id="">＋ 月次を入力</button></div>';
+  if(!M.length)return '<div class="empty">取引記録はまだありません。<br>月末の証券口座の残高と、その月に確定した損益を入力すると、前月比・QoQ（前四半期比）・YoY（前年比）が表示されます。</div><div class="add"><button type="button" class="btn pri" data-a="mon" data-id="">＋ 月次を入力</button></div>';
   var pm=ymAdd(curYm(),-1);
   if(!monGet(pm)&&M[0].ym<pm)o+='<div class="box att"><p>先月（'+ymS(pm)+'）の記録がまだありません。</p><button type="button" class="btn pri" data-a="mon" data-id="" data-k="'+pm+'">先月分を入力</button></div>';
   var L=M[M.length-1],A=monAgg(),yr=L.ym.slice(0,4),Yc=A.Y[yr],rows='',bars=[],v=ui.mview,th;
