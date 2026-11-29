@@ -581,8 +581,8 @@ function monAgg(){
 /* 率の計算（記録の並び順 i で扱う）。
    入出金＝元金の、前回の記録との差。ret(i)＝（残高の増減−入出金）÷前回の残高。元金が未入力だと計算しない。
    chain(a,b)＝a の記録から b の記録までの率を掛け合わせる。
-   idx(i)＝その年の最初の記録（1月を記録していれば1月）を100とする指数。
-   yld(a,b)＝確定損益の合計÷各回の「前回の残高」の平均。 */
+   idx(i)＝前年12月の記録（無ければその年の最初の記録）を100とする指数。cum(i)＝最初の記録を100とする通算の指数。
+   yld(a,b)＝確定損益の合計÷各回の「前回の残高」の平均。最初の記録だけは前回が無いので、その月の残高で割る（金額と率の対象月をそろえるため）。 */
 function monCtx(M){
   M=M||S.monthly;
   var pos={},X={M:M};M.forEach(function(m,i){pos[m.ym]=i});
@@ -590,9 +590,11 @@ function monCtx(M){
   X.ret=function(i){var m=M[i],p=M[i-1];return i>0&&p.bal>0&&m.prin!=null&&p.prin!=null?(m.bal-p.bal-(m.prin-p.prin))/p.bal:null};
   X.chain=function(a,b){if(a<0||b<a)return null;var x=1;for(var j=a+1;j<=b;j++){var r=X.ret(j);if(r==null)return null;x*=1+r}return (x-1)*100};
   X.flow=function(a,b){return a<0||b<a||M[a].prin==null||M[b].prin==null?null:M[b].prin-M[a].prin};
-  X.base=function(i){var y=M[i].ym.slice(0,4),j=i;while(j>0&&M[j-1].ym.slice(0,4)===y)j--;return j};
+  X.base=function(i){var y=M[i].ym.slice(0,4),d=X.at((Number(y)-1)+'-12'),j=i;if(d>=0)return d;while(j>0&&M[j-1].ym.slice(0,4)===y)j--;return j};
+  X.cum=function(i){var c=X.chain(0,i);return c==null?null:100+c};
   X.idx=function(i){var c=X.chain(X.base(i),i);return c==null?null:100+c};
-  X.yld=function(a,b){var s=0,d=0,n=0;for(var j=Math.max(a,1);j<=b;j++){if(M[j-1].bal>0){s+=M[j].pl;d+=M[j-1].bal;n++}}return n?s/(d/n)*100:null};
+  X.yldL=function(list){var s=0,d=0,n=0;list.forEach(function(j){var b0=j>0?M[j-1].bal:M[j].bal;if(b0>0){s+=M[j].pl;d+=b0;n++}});return n?s/(d/n)*100:null};
+  X.yld=function(a,b){var l=[];for(var j=a;j<=b;j++)l.push(j);return X.yldL(l)};
   X.prinLine=function(i,j){return M[i].prin==null?'元金 未入力':'元金 '+yen(M[i].prin)+(X.flow(j,i)!=null?'（入出金 '+sgn(X.flow(j,i))+'）':'')};
   return X;
 }
@@ -604,14 +606,19 @@ function cmpP(label,main,c,subT){return '<div><span>'+label+'</span><b class="'+
 function cmpPt(label,d,amt){return cmpP(label,pt(d),clsP(d),amt==null?'—':sgn(amt))}
 function idxCell(v){return '<span class="r '+(v==null?'dim':clsP(v-100))+'">'+ixs(v)+'</span>'}
 function plCell(v){return '<span class="r '+cls(v)+'">'+sgn(v)+'</span>'}
-function monHead(bl,bal,prinT,bc,pll,plv,ply,pcmp){
-  return '<section class="col"><div class="lb">'+bl+'</div><div class="big">'+yen(bal)+'</div>'+prinT+'<div class="lb am" style="margin-top:6px">入出金を除いた増減率（運用による増減）</div><div class="cmp">'+bc+'</div></section>'+
+function monHead(bl,bal,prinT,cap,bc,pll,plv,ply,pcmp){
+  return '<section class="col"><div class="lb">'+bl+'</div><div class="big">'+yen(bal)+'</div>'+prinT+'<div class="lb am" style="margin-top:6px">'+cap+'</div><div class="cmp">'+bc+'</div></section>'+
     '<section class="box" style="gap:4px"><div class="lb">'+pll+'</div><div class="row2"><div class="mid '+cls(plv)+'">'+sgn(plv)+'</div><div class="col e" style="gap:0"><span class="note">確定利回り</span><b class="'+clsP(ply)+'" style="font-size:18px">'+pc(ply)+'</b></div></div><div class="cmp2">'+pcmp+'</div></section>'+
-    '<div class="note">元金＝SBI証券に入金した累計額。入出金＝元金の、前回の記録との差。運用による増減率＝（残高の増減 − 入出金）÷ 前回の残高。確定利回り＝確定損益 ÷ 前回の残高。</div>';
+    '<div class="note">元金＝SBI証券に入金した累計額。入出金＝元金の、前回の記録との差。運用による増減率＝（残高の増減 − 入出金）÷ 前回の残高。確定利回り＝確定損益 ÷ 前回の残高（最初の記録だけは、その月の残高で割ります）。</div>';
 }
-/* グラフ：棒＝残高、折れ線＝指数（100の位置に点線） */
-function monChart(title,slots,rateName,nav){
-  var W=334,H=112,n=slots.length,cw=Math.min(56,(W-4*(n-1))/n),off=(W-(n*cw+4*(n-1)))/2,mb=0,lo=100,hi=100,last=null,lastR=null;
+function prinRow(m){
+  var g=m.prin==null?null:m.bal-m.prin;
+  return '<div class="row2" style="justify-content:flex-start;font-size:13px"><span>元金 '+(m.prin==null?'未入力':yen(m.prin))+'</span>'+(g==null?'':'<span class="'+cls(g)+'">損益 '+sgn(g)+(m.prin>0?'（'+pct(g/m.prin*100)+'）':'')+'</span>')+'</div>';
+}
+/* グラフ：棒＝残高、折れ線＝指数（100の位置に点線）。opt.gap＝棒の間隔、opt.dots=false で点を省く（記録が多いとき） */
+function monChart(title,slots,rateName,nav,opt){
+  var gap=opt&&opt.gap!=null?opt.gap:4,showDots=!opt||opt.dots!==false;
+  var W=334,H=112,n=slots.length,cw=Math.min(56,(W-gap*(n-1))/n),off=(W-(n*cw+gap*(n-1)))/2,mb=0,lo=100,hi=100,last=null,lastR=null;
   slots.forEach(function(x){if(x.bal!=null){mb=Math.max(mb,x.bal);last=x}if(x.rate!=null){lo=Math.min(lo,x.rate);hi=Math.max(hi,x.rate);lastR=x}});
   if(hi-lo<0.1)hi=lo+0.1;
   var Y=function(v){return 8+(hi-v)/(hi-lo)*(H-18)};
@@ -621,10 +628,10 @@ function monChart(title,slots,rateName,nav){
   o+='<svg class="ch" viewBox="0 0 '+W+' '+(H+16)+'" role="img" aria-label="'+title+'のグラフ">';
   var seg=[],cur=[],dots='';
   slots.forEach(function(x,i){
-    var x0=off+i*(cw+4),cx=x0+cw/2;
+    var x0=off+i*(cw+gap),cx=x0+cw/2;
     if(x.bal!=null){var h=mb>0?Math.max(2,Math.round(x.bal/mb*(H-8))):2;o+='<rect x="'+x0.toFixed(1)+'" y="'+(H-h)+'" width="'+cw.toFixed(1)+'" height="'+h+'" fill="#7A4E16"/>'}
-    o+='<text x="'+cx.toFixed(1)+'" y="'+(H+12)+'" fill="#A39C8B" font-size="10" text-anchor="middle">'+x.lab+'</text>';
-    if(x.rate!=null){var py=Y(x.rate).toFixed(1);cur.push(cx.toFixed(1)+','+py);dots+='<circle cx="'+cx.toFixed(1)+'" cy="'+py+'" r="3" fill="#5BC8F5"/>'}
+    if(x.lab)o+='<text x="'+cx.toFixed(1)+'" y="'+(H+12)+'" fill="#A39C8B" font-size="10" text-anchor="middle">'+x.lab+'</text>';
+    if(x.rate!=null){var py=Y(x.rate).toFixed(1);cur.push(cx.toFixed(1)+','+py);if(showDots)dots+='<circle cx="'+cx.toFixed(1)+'" cy="'+py+'" r="3" fill="#5BC8F5"/>'}
     else if(cur.length){seg.push(cur);cur=[]}
   });
   if(cur.length)seg.push(cur);
@@ -635,7 +642,7 @@ function monChart(title,slots,rateName,nav){
 }
 function viewMon(){
   var M=S.monthly,o='';
-  if(!M.length)return '<div class="empty">取引記録はまだありません。<br>SBI証券の月末の口座残高・元金（入金の累計額）・その月に確定した損益を入力すると、入出金を除いた増減率や、1月末を100とした指数が表示されます。</div><div class="add"><button type="button" class="btn pri" data-a="mon" data-id="">＋ 月次を入力</button></div>';
+  if(!M.length)return '<div class="empty">取引記録はまだありません。<br>SBI証券の月末の口座残高・元金（入金の累計額）・その月に確定した損益を入力すると、入出金を除いた増減率や、年初を100とした指数が表示されます。</div><div class="add"><button type="button" class="btn pri" data-a="mon" data-id="">＋ 月次を入力</button></div>';
   var pm=ymAdd(curYm(),-1);
   if(!monGet(pm)&&M[0].ym<pm)o+='<div class="box att"><p>先月（'+ymS(pm)+'）の記録がまだありません。</p><button type="button" class="btn pri" data-a="mon" data-id="" data-k="'+pm+'">先月分を入力</button></div>';
   var noPrin=M.filter(function(m){return m.prin==null}).length;
@@ -643,19 +650,24 @@ function viewMon(){
   var X=monCtx(),n=M.length-1,L=M[n],A=monAgg(),yr=L.ym.slice(0,4),Yc=A.Y[yr],rows='',v=ui.mview,th,slots=[],chart;
   var years=Object.keys(A.Y).sort(),cy=ui.myear&&A.Y[ui.myear]?String(ui.myear):yr,ci=years.indexOf(cy);
   var nav='<span class="ynav"><button type="button" data-a="myear" data-k="'+(ci>0?years[ci-1]:'')+'" aria-label="前の年を表示"'+(ci>0?'':' disabled')+'>‹</button><b>'+cy+'年</b><button type="button" data-a="myear" data-k="'+(ci<years.length-1?years[ci+1]:'')+'" aria-label="次の年を表示"'+(ci<years.length-1?'':' disabled')+'>›</button></span>';
-  var ytdY=X.yld(Yc.a,Yc.b),RN='指数（1月末＝100）',gain=L.prin==null?null:L.bal-L.prin;
-  var prinT='<div class="row2" style="justify-content:flex-start;font-size:13px"><span>元金 '+(L.prin==null?'未入力':yen(L.prin))+'</span>'+(gain==null?'':'<span class="'+cls(gain)+'">損益 '+sgn(gain)+(L.prin>0?'（'+pct(gain/L.prin*100)+'）':'')+'</span>')+'</div>';
+  var ytdY=X.yld(Yc.a,Yc.b),RN='指数（年初＝100）',CAP='入出金を除いた増減率（運用による増減）';
+  var IDXN='指数は、前年12月末（その記録が無い年は、その年の最初の記録）を100として、運用による増減率を掛け合わせたものです。入金・出金では動きません。';
   var sub=function(t){return '<span class="s">'+t+'</span>'};
   var box=function(label,j,i){return j<0?cmpB(label,null,null,null):cmpB(label,X.chain(j,i),M[i].bal-M[j].bal,X.flow(j,i))};
   var from=function(g){return g.a>0?g.a-1:-1};
   var gRate=function(g){return g.a>0?X.chain(g.a-1,g.b):g.b>g.a?X.chain(g.a,g.b):null};
   var gYld=function(g){return g?X.yld(g.a,g.b):null};
+  var moL=function(m){return Number(m.ym.slice(5,7))+'月'};
+  /* 年初（前年12月末）の点。その記録が無い年は空欄 */
+  var yStart=function(y){var d=X.at((Number(y)-1)+'-12');return d>=0?{lab:'年初',tag:'年初',bal:M[d].bal,rate:100}:{lab:'年初',bal:null,rate:null}};
+  var monthSlots=function(y){var s=[yStart(y)];for(var mo=1;mo<=12;mo++){var si=X.at(y+'-'+pad(mo));s.push(si>=0?{lab:String(mo),tag:mo+'月',bal:M[si].bal,rate:X.idx(si)}:{lab:String(mo),bal:null,rate:null})}s.balName='月末残高';return s};
   if(v==='q'){
     var qk=yr+'-'+(Math.floor((Number(L.ym.slice(5,7))-1)/3)+1),c=A.Q[qk],pk=qShift(qk,-1),yk=qShift(qk,-4),qp=A.Q[pk],qy=A.Q[yk],qPart=c.last!==c.endMo,cY=gYld(c);
-    o+=monHead('SBI証券の口座残高　'+qName(qk)+'（'+c.last+'月末'+(qPart?'・途中':'')+'）',c.end,prinT,
+    o+=monHead('SBI証券の口座残高　'+qName(qk)+'（'+c.last+'月末'+(qPart?'・途中':'')+'）',c.end,prinRow(L),CAP,
       box('前四半期末比 QoQ',qp?qp.b:-1,n)+box('前年同期末比 YoY',qy?qy.b:-1,n),
       '利益確定　'+qName(qk)+'（'+moSpan(c)+(qPart?'・途中':'')+'）',c.pl,cY,
       cmpPt('前四半期比 QoQ',dOr(cY,gYld(qp)),qp?c.pl-qp.pl:null)+cmpPt('前年同期比 YoY',dOr(cY,gYld(qy)),qy?c.pl-qy.pl:null)+cmpP('年初来',pc(ytdY),clsP(ytdY),sgn(Yc.pl)));
+    slots.push(yStart(cy));
     for(var qi=1;qi<=4;qi++){var sq=A.Q[cy+'-'+qi];slots.push(sq?{lab:'Q'+qi,tag:'Q'+qi+(sq.last!==sq.endMo?'・途中':''),bal:sq.end,rate:X.idx(sq.b)}:{lab:'Q'+qi,bal:null,rate:null})}
     slots.balName='期末残高';chart=monChart('期末残高と指数',slots,RN,nav);
     Object.keys(A.Q).sort().reverse().forEach(function(k){
@@ -664,32 +676,68 @@ function viewMon(){
         sub('運用増減 '+pc(gRate(g))+'　確定利回り '+pc(y)+'（QoQ '+pt(dOr(y,gYld(A.Q[qShift(k,-1)])))+'・YoY '+pt(dOr(y,gYld(A.Q[qShift(k,-4)])))+'）'+(g.n<3?'　※'+g.n+'か月分':''))+'</div>';
     });
     th=['四半期','期末残高','指数'];
+    o+=chart;
   }else if(v==='y'){
-    var py=String(Number(yr)-1),Yp=A.Y[py],yPart=Yc.last!==12,prevSame=null,pa=-1,pb=-1,mSum=0,mN=0;
-    if(Yp){prevSame=0;for(var pi=Yp.a;pi<=Yp.b;pi++){var pmo=Number(M[pi].ym.slice(5,7));if(pmo>=Yc.first&&pmo<=Yc.last){prevSame+=M[pi].pl;if(pa<0)pa=pi;pb=pi}}}
-    for(var yi=Yc.a;yi<=Yc.b;yi++){var my=X.yld(yi,yi);if(my!=null){mSum+=my;mN++}}
-    var mAvg=mN?mSum/mN:null,pyY=gYld(Yp),prevSameY=pa>=0?X.yld(pa,pb):null;
-    o+=monHead('SBI証券の口座残高　'+yr+'年（'+Yc.last+'月末'+(yPart?'・途中':'')+'）',Yc.end,prinT,
-      box('前年末比',X.at(py+'-12'),n)+box('前年同月比 YoY',X.at(ymAdd(L.ym,-12)),n),
-      '利益確定　'+yr+'年 累計（'+moSpan(Yc)+'）',Yc.pl,ytdY,
-      cmpPt('前年同期間比',dOr(ytdY,prevSameY),prevSame==null?null:Yc.pl-prevSame)+cmpP('前年 合計',pc(pyY),clsP(pyY),Yp?sgn(Yp.pl):'—')+cmpP('月平均',pc(mAvg),clsP(mAvg),sgn(Math.round(Yc.pl/Yc.n))));
-    years.slice(-5).forEach(function(k){var g=A.Y[k];slots.push({lab:k,tag:k+'年'+(g.last!==12?'・'+g.last+'月まで':''),bal:g.end,rate:X.idx(g.b)})});
-    slots.balName='年末残高';chart=monChart('年末残高と年末の指数',slots,'年末の指数（1月末＝100）','');
+    /* 年次：選んだ1年だけ。他の年との比較は「全期間」に置く */
+    var g=A.Y[cy],e=g.b,E=M[e],bi=X.base(e),ei=X.idx(e),live=cy===curYm().slice(0,4)&&g.last!==12,rl='損益率（'+(live?'年初来':'年間')+'）';
+    var hi=null,lo=null,mx=null,mn=null,ys=0,yn=0;
+    for(var yi=g.a;yi<=g.b;yi++){
+      var iv=X.idx(yi),my=X.yld(yi,yi);
+      if(iv!=null){if(hi==null||iv>hi.v)hi={v:iv,m:M[yi]};if(lo==null||iv<lo.v)lo={v:iv,m:M[yi]}}
+      if(mx==null||M[yi].pl>mx.pl)mx=M[yi];if(mn==null||M[yi].pl<mn.pl)mn=M[yi];
+      if(my!=null){ys+=my;yn++}
+    }
+    var mAvg=yn?ys/yn:null;
+    o+='<div class="row2" style="align-items:center"><span class="lb">表示する年</span>'+nav+'</div>';
+    o+=monHead('SBI証券の口座残高　'+cy+'年（'+g.last+'月末'+(live?'・途中':'')+'）',g.end,prinRow(E),'この年の成績（入出金を除く）',
+      (bi<e?cmpB(rl,ei==null?null:ei-100,E.bal-M[bi].bal,X.flow(bi,e)):cmpB(rl,null,null,null))+
+      '<div><span class="dim">指数（年初＝100）</span><b class="'+(ei==null?'dim':clsP(ei-100))+'">'+ixs(ei)+'</b><small>最高 '+(hi?ixs(hi.v)+'（'+moL(hi.m)+'）':'—')+'</small><small class="dim">最低 '+(lo?ixs(lo.v)+'（'+moL(lo.m)+'）':'—')+'</small></div>',
+      '利益確定　'+cy+'年 '+(g.n===12?'合計':'累計（'+moSpan(g)+'）'),g.pl,gYld(g),
+      cmpP('月平均',pc(mAvg),clsP(mAvg),sgn(Math.round(g.pl/g.n)))+cmpP('最大の月',sgn(mx.pl),cls(mx.pl),moL(mx))+cmpP('最小の月',sgn(mn.pl),cls(mn.pl),moL(mn)));
+    o+=monChart(cy+'年の月末残高と指数',monthSlots(cy),RN,'');
+    for(var ri2=g.a;ri2<=g.b;ri2++){
+      var m2=M[ri2];
+      rows+='<button type="button" class="it c4" data-a="mon" data-id="'+m2.ym+'"><span class="n">'+ymS(m2.ym)+'</span><span class="r">'+yen(m2.bal)+'</span>'+idxCell(X.idx(ri2))+plCell(m2.pl)+'</button>';
+    }
+    th=['月','月末残高','指数'];
+  }else if(v==='a'){
+    /* 全期間：記録開始からの通算と、年どうしの比較 */
+    var tot=n>0?X.chain(0,n):null,mos=(Number(yr)-Number(M[0].ym.slice(0,4)))*12+Number(L.ym.slice(5,7))-Number(M[0].ym.slice(5,7));
+    var ann=tot!=null&&mos>=12&&tot>-100?(Math.pow(1+tot/100,12/mos)-1)*100:null,allPl=0;M.forEach(function(m){allPl+=m.pl});
+    var py=String(Number(yr)-1),Yp=A.Y[py],same=null;
+    if(Yp){
+      var need={},cnt=0,idxs=[],ps=0;
+      for(var ni=Yc.a;ni<=Yc.b;ni++){need[M[ni].ym.slice(5,7)]=1;cnt++}
+      for(var pi=Yp.a;pi<=Yp.b;pi++){if(need[M[pi].ym.slice(5,7)]){idxs.push(pi);ps+=M[pi].pl}}
+      if(idxs.length===cnt)same={pl:ps,y:X.yldL(idxs)};
+    }
+    var pyY=gYld(Yp);
+    o+=monHead('SBI証券の口座残高　'+ymS(L.ym)+'末',L.bal,prinRow(L),'記録開始からの成績（入出金を除く）',
+      (n>0?cmpB('記録開始来',tot,L.bal-M[0].bal,X.flow(0,n)):cmpB('記録開始来',null,null,null))+
+      '<div><span class="dim">年率（1年あたり）</span><b class="'+clsP(ann)+'">'+pc(ann)+'</b><small>期間 '+mos+'か月</small><small class="dim">'+(ann==null?'12か月以上で表示':'複利で換算')+'</small></div>',
+      '利益確定　累計（'+ymS(M[0].ym)+'〜'+ymS(L.ym)+'）',allPl,X.yld(0,n),
+      cmpP('今年（'+moSpan(Yc)+'）',pc(ytdY),clsP(ytdY),sgn(Yc.pl))+
+      cmpP('前年の同じ月',same?pc(same.y):'—',same?clsP(same.y):'dim',same?sgn(same.pl):'記録なし')+
+      cmpP('前年 '+(Yp&&Yp.n===12?'通年':'合計'),pc(pyY),clsP(pyY),Yp?sgn(Yp.pl)+(Yp.n<12?'（'+Yp.n+'か月分）':''):'記録なし'));
+    var anyLab=false;
+    M.forEach(function(m,i){var jan=m.ym.slice(5,7)==='01';if(jan)anyLab=true;slots.push({lab:jan?"'"+m.ym.slice(2,4):'',tag:ymS(m.ym),bal:m.bal,rate:X.cum(i)})});
+    if(!anyLab)slots[0].lab=ymS(M[0].ym).slice(2);
+    slots.balName='月末残高';
+    o+=monChart('月末残高と通算の指数',slots,'通算の指数（開始＝100）','',{gap:n>23?1:4,dots:n<=23});
     years.slice().reverse().forEach(function(k){
-      var g=A.Y[k];
-      rows+='<div class="it c4"><span class="n">'+k+'</span><span class="r">'+yen(g.end)+'</span>'+idxCell(X.idx(g.b))+plCell(g.pl)+sub(X.prinLine(g.b,from(g)))+
-        sub((g.n===12?'通年':'※'+g.n+'か月分（'+moSpan(g)+'）')+'　確定利回り '+pc(gYld(g)))+'</div>';
+      var g=A.Y[k],b0=X.base(g.b),iv=b0<g.b?X.idx(g.b):null,r=iv==null?null:iv-100;
+      rows+='<button type="button" class="it c4" data-a="yopen" data-k="'+k+'"><span class="n">'+k+'</span><span class="r">'+yen(g.end)+'</span><span class="r '+clsP(r)+'">'+pc(r)+'</span>'+plCell(g.pl)+sub(X.prinLine(g.b,from(g)))+
+        sub((g.n===12?'通年':'※'+g.n+'か月分（'+moSpan(g)+'）')+'　確定利回り '+pc(gYld(g)))+'</button>';
     });
-    th=['年','年末残高','指数'];
+    th=['年','年末残高','年間'];
   }else{
     var j1=X.at(ymAdd(L.ym,-1)),j3=X.at(ymAdd(L.ym,-3)),j12=X.at(ymAdd(L.ym,-12));
     var y1=X.yld(n,n),yP=j1>=0?X.yld(j1,j1):null,yY=j12>=0?X.yld(j12,j12):null;
-    o+=monHead('SBI証券の口座残高　'+ymS(L.ym)+'末',L.bal,prinT,
+    o+=monHead('SBI証券の口座残高　'+ymS(L.ym)+'末',L.bal,prinRow(L),CAP,
       box('前月比',j1,n)+box('3か月前比',j3,n)+box('前年同月比',j12,n),
       '利益確定　'+ymS(L.ym),L.pl,y1,
       cmpPt('前月比',dOr(y1,yP),j1>=0?L.pl-M[j1].pl:null)+cmpPt('前年同月比',dOr(y1,yY),j12>=0?L.pl-M[j12].pl:null)+cmpP('年初来',pc(ytdY),clsP(ytdY),sgn(Yc.pl)));
-    for(var mo=1;mo<=12;mo++){var si=X.at(cy+'-'+pad(mo));slots.push(si>=0?{lab:String(mo),tag:mo+'月',bal:M[si].bal,rate:X.idx(si)}:{lab:String(mo),bal:null,rate:null})}
-    slots.balName='月末残高';chart=monChart('月末残高と指数',slots,RN,nav);
+    o+=monChart('月末残高と指数',monthSlots(cy),RN,nav);
     for(var ri=n;ri>=0;ri--){
       var m=M[ri];
       rows+='<button type="button" class="it c4" data-a="mon" data-id="'+m.ym+'"><span class="n">'+ymS(m.ym)+'</span><span class="r">'+yen(m.bal)+'</span>'+idxCell(X.idx(ri))+plCell(m.pl)+sub(X.prinLine(ri,ri-1))+
@@ -697,9 +745,11 @@ function viewMon(){
     }
     th=['月','月末残高','指数'];
   }
-  o+=chart;
   o+='<div class="list"><div class="gh c4"><span>'+th[0]+'</span><span class="r">'+th[1]+'</span><span class="r">'+th[2]+'</span><span class="r">確定損益</span></div>'+rows+'</div>';
-  o+='<div class="note">'+(v==='q'||v==='y'?'期末残高はその期間で最後に記録した月の残高、確定損益は記録した月の合計です。修正は「月次」の一覧から行えます。':'行をタップすると修正・削除できます。')+'指数は、その年の1月末（1月の記録が無い年は最初に記録した月）を100として、運用による増減率を掛け合わせたものです。入金・出金では動きません。</div>';
+  o+='<div class="note">'+(v==='a'?'年の行をタップすると、その年の「年次」を開きます。年間は、その年の指数から100を引いた損益率です。通算の指数は、最初の記録を100として運用による増減率を掛け合わせたもので、年が変わっても100に戻しません。年率は、通算の損益率を1年あたりに直したものです。':
+    v==='y'?'行をタップすると修正・削除できます。他の年との比較は「全期間」で見られます。'+IDXN:
+    v==='q'?'期末残高はその期間で最後に記録した月の残高、確定損益は記録した月の合計です。修正は「月次」の一覧から行えます。'+IDXN:
+    '行をタップすると修正・削除できます。'+IDXN)+'</div>';
   o+='<div class="add"><button type="button" class="btn" data-a="mon" data-id="">＋ 月次を入力</button></div>';
   return o;
 }
@@ -752,7 +802,7 @@ function render(){
   document.body.classList.toggle('hidemode',!!S.settings.hide);
   var sub=$('#sub'),st=null;
   if(ui.tab==='hist')st=[['6m','6か月'],['1y','1年'],['3y','3年'],['all','全期間']].map(function(x){return '<button type="button" data-a="range" data-k="'+x[0]+'" aria-pressed="'+(ui.range===x[0])+'">'+x[1]+'</button>'});
-  if(ui.tab==='mon'&&S.monthly.length)st=[['m','月次'],['q','四半期'],['y','年次']].map(function(x){return '<button type="button" data-a="mview" data-k="'+x[0]+'" aria-pressed="'+(ui.mview===x[0])+'">'+x[1]+'</button>'});
+  if(ui.tab==='mon'&&S.monthly.length)st=[['m','月次'],['q','四半期'],['y','年次'],['a','全期間']].map(function(x){return '<button type="button" data-a="mview" data-k="'+x[0]+'" aria-pressed="'+(ui.mview===x[0])+'">'+x[1]+'</button>'});
   sub.hidden=!st;sub.innerHTML=st?st.join(''):'';
   main.innerHTML={sum:viewSum,sec:viewSec,cash:viewCash,mon:viewMon,debt:viewDebt,hist:viewHist}[ui.tab](C);
   main.querySelectorAll('.big,.mid').forEach(function(el){el.style.setProperty('--n',Math.max(8,el.textContent.length))});
@@ -885,7 +935,7 @@ function monPreview(){
   box.innerHTML='<div class="lb">保存するとこうなります</div>'+
     ln('入出金（元金の増減）','',fl==null?'—':sgn(fl))+
     ln('運用による増減率',clsP(r),pc(r)+(fl==null?'':'（'+sgn(bal-p.bal-fl)+'）'))+
-    ln('指数（1月末＝100）',ix==null?'dim':clsP(ix-100),ixs(ix)+'（前回 '+ixs(X.idx(i-1))+'）')+
+    ln('指数（年初＝100）',ix==null?'dim':clsP(ix-100),ixs(ix)+'（前回 '+ixs(X.idx(i-1))+'）')+
     ln('確定利回り',clsP(y),pc(y)+'（前回 '+pc(X.yld(i-1,i-1))+'）')+
     ln('損益（残高 − 元金）',cls(g),sgn(g))+
     (p.ym!==ymAdd(ym,-1)?'<div class="note">前月の記録が無いため、前回の記録（'+ymS(p.ym)+'）と比べています。</div>':'')+
@@ -1073,6 +1123,7 @@ var acts={
   debt:function(d){sheetDebt(d.id)},
   mon:function(d){sheetMon(d.id,d.k)},
   mview:function(d){ui.mview=d.k;render();$('#main').scrollTop=0},
+  yopen:function(d){ui.mview='y';ui.myear=d.k;render();$('#main').scrollTop=0},
   myear:function(d){if(d.k){ui.myear=d.k;render()}},
   monSbi:function(){var sf=sbiFund();if(!sf||!$('#f-bal'))return;var F=fundCalc(sf.ev);$('#f-bal').value=Math.round(F.aum);$('#f-prin').value=Math.round(F.net);monPreview()},
   hist:function(d){sheetHist(d.id)},
